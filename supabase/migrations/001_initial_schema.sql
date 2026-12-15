@@ -147,6 +147,12 @@ CREATE TABLE IF NOT EXISTS public.stock_movements (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- Supabase API roles need table privileges; RLS still controls row access.
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO anon, authenticated;
+GRANT INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated;
+GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO anon, authenticated;
+
 -- INDEXES
 CREATE INDEX IF NOT EXISTS idx_products_category ON public.products(category_id);
 CREATE INDEX IF NOT EXISTS idx_products_brand ON public.products(brand_id);

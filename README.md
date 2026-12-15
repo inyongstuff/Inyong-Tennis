@@ -29,6 +29,7 @@ Halaman laporan menggunakan maksimal 150 transaksi terbaru yang diambil oleh fun
 2. Buka **SQL Editor** dan jalankan seluruh isi file [`supabase/migrations/001_initial_schema.sql`](supabase/migrations/001_initial_schema.sql).
    - Jika database Supabase sudah pernah dibuat sebelumnya, jalankan juga [`supabase/migrations/002_add_restock_condition.sql`](supabase/migrations/002_add_restock_condition.sql) untuk menambahkan pilihan kondisi **Brand New / Preloved** pada restock.
    - Untuk menyimpan kondisi **Brand New / Preloved** langsung pada produk/varian, jalankan juga [`supabase/migrations/003_add_variant_condition.sql`](supabase/migrations/003_add_variant_condition.sql).
+   - Untuk database lama yang belum memberi akses role Supabase, jalankan juga [`supabase/migrations/004_grant_authenticated_tables.sql`](supabase/migrations/004_grant_authenticated_tables.sql).
 3. *(Opsional)* Di **Authentication → Providers → Email**, nonaktifkan **Confirm email** jika ingin akun Owner/Admin langsung aktif tanpa verifikasi email.
 
 ### 2. Jalankan di Lokal
