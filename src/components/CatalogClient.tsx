@@ -64,6 +64,9 @@ function buildPriceListText(products: ProductWithVariants[]): {
         product,
         variant,
         categoryName: product.category?.name ?? "",
+        displayName: `${product.brand?.name ?? ""} ${product.name} ${
+          variant.variant_name !== "Standard" ? variant.variant_name : ""
+        }`.trim(),
         categoryRank:
           categoryOrder.indexOf(product.category?.name?.trim().toLowerCase() ?? "") >= 0
             ? categoryOrder.indexOf(
@@ -79,9 +82,7 @@ function buildPriceListText(products: ProductWithVariants[]): {
     }
     const categoryCompare = a.categoryName.localeCompare(b.categoryName, "id-ID");
     if (categoryCompare !== 0) return categoryCompare;
-    const productCompare = a.product.name.localeCompare(b.product.name, "id-ID");
-    if (productCompare !== 0) return productCompare;
-    return a.variant.variant_name.localeCompare(b.variant.variant_name, "id-ID");
+    return a.displayName.localeCompare(b.displayName, "id-ID");
   });
 
   for (const { product, variant } of availableItems) {
