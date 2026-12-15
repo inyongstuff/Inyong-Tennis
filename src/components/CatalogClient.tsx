@@ -56,23 +56,45 @@ function buildPriceListText(products: ProductWithVariants[]): {
   ];
   let itemCount = 0;
 
-  for (const product of products) {
-    for (const variant of product.variants) {
-      if (variant.stock_qty <= 0) continue;
+  const categoryOrder = ["raket", "sepatu", "bola", "tas", "tablet", "laptop"];
+  const availableItems = products.flatMap((product) =>
+    product.variants
+      .filter((variant) => variant.stock_qty > 0)
+      .map((variant) => ({
+        product,
+        variant,
+        categoryName: product.category?.name ?? "",
+        categoryRank:
+          categoryOrder.indexOf(product.category?.name?.trim().toLowerCase() ?? "") >= 0
+            ? categoryOrder.indexOf(
+                product.category?.name?.trim().toLowerCase() ?? ""
+              )
+            : categoryOrder.length,
+      }))
+  );
 
-      itemCount += 1;
-      const brandName = product.brand?.name ? `${product.brand.name} ` : "";
-      const variantName =
-        variant.variant_name !== "Standard"
-          ? ` - ${variant.variant_name}`
-          : "";
-      const condition =
-        variant.condition === "preloved" ? "Preloved" : "Brand New";
-
-      lines.push(
-        `- ${brandName}${product.name}${variantName} [${condition}] | Stok: ${variant.stock_qty} | ${formatRupiah(variant.selling_price)}`
-      );
+  availableItems.sort((a, b) => {
+    if (a.categoryRank !== b.categoryRank) {
+      return a.categoryRank - b.categoryRank;
     }
+    const categoryCompare = a.categoryName.localeCompare(b.categoryName, "id-ID");
+    if (categoryCompare !== 0) return categoryCompare;
+    const productCompare = a.product.name.localeCompare(b.product.name, "id-ID");
+    if (productCompare !== 0) return productCompare;
+    return a.variant.variant_name.localeCompare(b.variant.variant_name, "id-ID");
+  });
+
+  for (const { product, variant } of availableItems) {
+    itemCount += 1;
+    const brandName = product.brand?.name ? `${product.brand.name} ` : "";
+    const variantName =
+      variant.variant_name !== "Standard" ? ` - ${variant.variant_name}` : "";
+    const condition =
+      variant.condition === "preloved" ? "Preloved" : "Brand New";
+
+    lines.push(
+      `- ${brandName}${product.name}${variantName} [${condition}] | Stok: ${variant.stock_qty} | ${formatRupiah(variant.selling_price)}`
+    );
   }
 
   if (itemCount === 0) {
