@@ -124,6 +124,7 @@ export interface DemoDatabase {
 }
 
 const DEMO_DB_PATH = path.join(process.cwd(), ".demo-db.json");
+let memoryDemoDb: DemoDatabase | null = null;
 
 const OWNER_ID = "00000000-0000-0000-0000-000000000001";
 const ADMIN_ID = "00000000-0000-0000-0000-000000000002";
@@ -462,21 +463,43 @@ function createSeedDatabase(): DemoDatabase {
 }
 
 export function readDemoDb(): DemoDatabase {
+  if (memoryDemoDb) return memoryDemoDb;
+
   try {
     if (fs.existsSync(DEMO_DB_PATH)) {
       const raw = fs.readFileSync(DEMO_DB_PATH, "utf-8");
-      return JSON.parse(raw) as DemoDatabase;
+      memoryDemoDb = JSON.parse(raw) as DemoDatabase;
+      return memoryDemoDb;
     }
-  } catch {
-    // Fall back to fresh seed if corrupted
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
   }
+
   const seed = createSeedDatabase();
-  writeDemoDb(seed);
+  memoryDemoDb = seed;
+  try {
+    writeDemoDb(seed);
+  } catch (error) {
+    const code =
+      typeof error === "object" && error !== null && "code" in error
+        ? String(error.code)
+        : "";
+    if (code !== "EROFS" && code !== "EPERM") throw error;
+  }
   return seed;
 }
 
 export function writeDemoDb(db: DemoDatabase): void {
-  fs.writeFileSync(DEMO_DB_PATH, JSON.stringify(db, null, 2), "utf-8");
+  memoryDemoDb = db;
+  try {
+    fs.writeFileSync(DEMO_DB_PATH, JSON.stringify(db, null, 2), "utf-8");
+  } catch (error) {
+    const code =
+      typeof error === "object" && error !== null && "code" in error
+        ? String(error.code)
+        : "";
+    if (code !== "EROFS" && code !== "EPERM") throw error;
+  }
 }
 
 export function resetDemoDb(): void {
