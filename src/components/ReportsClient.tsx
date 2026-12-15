@@ -69,7 +69,8 @@ export function ReportsClient({ role, sales }: { role: UserRole; sales: SaleView
               type="month"
               value={selectedMonth}
               onChange={(e) => setSelectedMonth(e.target.value)}
-              className="rounded-lg border-0 bg-white px-2.5 py-1.5 text-xs font-semibold text-court-800 outline-none dark:bg-court-950 dark:text-court-200"
+              className="rounded-lg border-0 bg-white px-2.5 py-1.5 text-xs font-semibold outline-none"
+              style={{ color: "#15803d", colorScheme: "light" }}
               aria-label="Pilih bulan laporan"
             />
           )}
