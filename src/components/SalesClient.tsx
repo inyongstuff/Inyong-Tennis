@@ -30,6 +30,7 @@ interface CartItem {
   itemName: string;
   maxStock: number;
   qty: number;
+  catalogPrice: number;
   unitPrice: number;
 }
 
@@ -129,6 +130,7 @@ export function SalesClient({ role, products, initialSales }: SalesClientProps) 
           itemName: found.label.replace(/\s*\(Stok:.*\)$/, ""),
           maxStock: found.stockQty,
           qty: 1,
+          catalogPrice: found.sellingPrice,
           unitPrice: found.sellingPrice,
         },
       ]);
@@ -146,6 +148,7 @@ export function SalesClient({ role, products, initialSales }: SalesClientProps) 
         itemName: "Jasa Pasang Senar",
         maxStock: 999,
         qty: 1,
+        catalogPrice: 50000,
         unitPrice: 50000,
       },
     ]);
@@ -495,9 +498,18 @@ export function SalesClient({ role, products, initialSales }: SalesClientProps) 
                         />
                       </div>
 
-                      <div className="col-span-6 sm:col-span-4">
+                      <div className="col-span-6 sm:col-span-2">
                         <label className="block text-[10px] text-slate-400">
-                          Harga Jual / unit (bisa nego)
+                          Harga Awal
+                        </label>
+                        <p className="px-2 py-1 text-xs font-medium text-slate-600 dark:text-slate-300">
+                          {formatRupiah(item.catalogPrice)}
+                        </p>
+                      </div>
+
+                      <div className="col-span-6 sm:col-span-2">
+                        <label className="block text-[10px] text-slate-400">
+                          Harga Realisasi / unit
                         </label>
                         <input
                           type="number"
@@ -510,6 +522,18 @@ export function SalesClient({ role, products, initialSales }: SalesClientProps) 
                           }}
                           className="w-full px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs"
                         />
+                        {item.unitPrice !== item.catalogPrice && (
+                          <p
+                            className={`mt-1 text-[10px] ${
+                              item.unitPrice > item.catalogPrice
+                                ? "text-court-700 dark:text-court-400"
+                                : "text-amber-700 dark:text-amber-400"
+                            }`}
+                          >
+                            {item.unitPrice > item.catalogPrice ? "Lebih tinggi" : "Lebih rendah"}{" "}
+                            {formatRupiah(Math.abs(item.unitPrice - item.catalogPrice))}
+                          </p>
+                        )}
                       </div>
 
                       <div className="col-span-2 sm:col-span-1 text-right">
