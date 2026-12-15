@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -15,6 +15,8 @@ import {
   RefreshCw,
   RotateCcw,
   BarChart3,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 import type { UserProfile } from "@/types/database";
 import { createClient } from "@/lib/supabase/client";
@@ -42,6 +44,20 @@ export function AppShell({
   const router = useRouter();
   const isOwner = profile.role === "owner";
   const isDemoMode = profile.email.endsWith("@kasbulantennis.demo");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem("kasbulan_sidebar_collapsed");
+    setSidebarCollapsed(saved === "true");
+  }, []);
+
+  function toggleSidebar() {
+    setSidebarCollapsed((current) => {
+      const next = !current;
+      window.localStorage.setItem("kasbulan_sidebar_collapsed", String(next));
+      return next;
+    });
+  }
 
   const navItems = [
     ...(isOwner
@@ -118,25 +134,57 @@ export function AppShell({
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 pb-20 md:pb-0 md:flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 z-30">
-        <div className="flex items-center justify-between gap-2 px-5 py-5 border-b border-slate-100 dark:border-slate-800">
-          <div className="flex items-center gap-3">
+      <aside
+        className={`hidden md:flex md:flex-col md:fixed md:inset-y-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 z-30 transition-[width] duration-200 ${
+          sidebarCollapsed ? "md:w-20" : "md:w-64"
+        }`}
+      >
+        <div
+          className={`flex items-center justify-between gap-2 py-5 border-b border-slate-100 dark:border-slate-800 ${
+            sidebarCollapsed ? "px-3" : "px-5"
+          }`}
+        >
+          <div className="flex items-center gap-3 min-w-0">
             <div className="h-10 w-10 rounded-xl bg-court-600 text-white flex items-center justify-center shadow-sm">
               <Trophy className="h-5 w-5" />
             </div>
-            <div>
+            {!sidebarCollapsed && (
+              <div>
               <p className="font-bold text-slate-900 dark:text-white leading-tight">
                 KasBulan Tennis
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Inventory · Sales · Finance
               </p>
-            </div>
+              </div>
+            )}
           </div>
-          <ThemeToggle compact />
+          {!sidebarCollapsed && <ThemeToggle compact />}
         </div>
 
-        <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+        <div className="flex justify-center px-3 py-2 border-b border-slate-100 dark:border-slate-800">
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            className="inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            title={sidebarCollapsed ? "Buka sidebar" : "Perkecil sidebar"}
+          >
+            {sidebarCollapsed ? (
+              <PanelLeftOpen className="h-4 w-4" />
+            ) : (
+              <>
+                <PanelLeftClose className="h-4 w-4" />
+                <span>Perkecil</span>
+              </>
+            )}
+          </button>
+        </div>
+
+        <nav
+          className={`flex-1 py-4 space-y-1 overflow-y-auto ${
+            sidebarCollapsed ? "px-2" : "px-3"
+          }`}
+        >
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = pathname === item.href || pathname.startsWith(item.href + "/");
@@ -144,7 +192,10 @@ export function AppShell({
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                title={sidebarCollapsed ? item.label : undefined}
+                className={`flex items-center justify-between py-2.5 rounded-xl text-sm font-medium transition-colors ${
+                  sidebarCollapsed ? "px-2" : "px-3"
+                } ${
                   active
                     ? "bg-court-50 dark:bg-court-900/40 text-court-700 dark:text-court-300 border border-court-100 dark:border-court-800"
                     : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
@@ -152,9 +203,9 @@ export function AppShell({
               >
                 <span className="flex items-center gap-3">
                   <Icon className="h-4 w-4" />
-                  {item.label}
+                  {!sidebarCollapsed && item.label}
                 </span>
-                {item.badge > 0 && (
+                {!sidebarCollapsed && item.badge > 0 && (
                   <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300">
                     {item.badge}
                   </span>
@@ -164,8 +215,13 @@ export function AppShell({
           })}
         </nav>
 
-        <div className="p-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
-          <div className="flex items-center justify-between bg-slate-50 dark:bg-slate-800/80 rounded-xl px-3 py-2.5">
+        <div
+          className={`border-t border-slate-100 dark:border-slate-800 space-y-3 ${
+            sidebarCollapsed ? "p-2" : "p-4"
+          }`}
+        >
+          {!sidebarCollapsed && (
+            <div className="flex items-center justify-between bg-slate-50 dark:bg-slate-800/80 rounded-xl px-3 py-2.5">
             <div className="min-w-0">
               <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
                 {profile.full_name}
@@ -173,7 +229,7 @@ export function AppShell({
               <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                 {profile.email}
               </p>
-            </div>
+              </div>
             <span
               className={`ml-2 px-2 py-0.5 text-[11px] font-bold uppercase rounded-md ${
                 isOwner
@@ -184,24 +240,27 @@ export function AppShell({
               {profile.role}
             </span>
           </div>
+          )}
 
           <div className="flex items-center gap-2">
             {isOwner && (
               <Link
                 href="/setup"
+                title={sidebarCollapsed ? "Setup" : undefined}
                 className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700"
               >
                 <Settings className="h-3.5 w-3.5" />
-                Setup
+                {!sidebarCollapsed && "Setup"}
               </Link>
             )}
             <button
               type="button"
               onClick={handleLogout}
+              title={sidebarCollapsed ? "Keluar" : undefined}
               className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-lg border border-rose-200 dark:border-rose-900"
             >
               <LogOut className="h-3.5 w-3.5" />
-              Keluar
+              {!sidebarCollapsed && "Keluar"}
             </button>
           </div>
         </div>
@@ -237,7 +296,11 @@ export function AppShell({
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 md:pl-64">
+      <main
+        className={`flex-1 transition-[padding] duration-200 ${
+          sidebarCollapsed ? "md:pl-20" : "md:pl-64"
+        }`}
+      >
         {isDemoMode && (
           <div className="bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-900/60 px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900 dark:text-amber-200">
             <span>
