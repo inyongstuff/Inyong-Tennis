@@ -184,9 +184,23 @@ export function CatalogClient({
         });
 
         if (matchingVariants.length === 0) return null;
+        matchingVariants.sort((a, b) => {
+          const availabilityDifference =
+            Number(b.stock_qty > 0) - Number(a.stock_qty > 0);
+          if (availabilityDifference !== 0) return availabilityDifference;
+          return a.variant_name.localeCompare(b.variant_name, "id-ID");
+        });
         return { ...p, variants: matchingVariants };
       })
-      .filter((p): p is ProductWithVariants => p !== null);
+      .filter((p): p is ProductWithVariants => p !== null)
+      .sort((a, b) => {
+        const aAvailable = a.variants.some((variant) => variant.stock_qty > 0);
+        const bAvailable = b.variants.some((variant) => variant.stock_qty > 0);
+        const availabilityDifference =
+          Number(bAvailable) - Number(aAvailable);
+        if (availabilityDifference !== 0) return availabilityDifference;
+        return a.name.localeCompare(b.name, "id-ID");
+      });
   }, [initialProducts, search, selectedCategory, selectedBrand, onlyLowStock]);
 
   const summaryStats = useMemo(() => {
