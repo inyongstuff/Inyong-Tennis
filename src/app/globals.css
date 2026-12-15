@@ -16,4 +16,23 @@
   html.dark textarea {
     color-scheme: dark;
   }
+
+  .report-month-input {
+    color: #15803d !important;
+    -webkit-text-fill-color: #15803d !important;
+    color-scheme: light;
+  }
+
+  .report-month-input::-webkit-datetime-edit,
+  .report-month-input::-webkit-datetime-edit-fields-wrapper,
+  .report-month-input::-webkit-datetime-edit-text,
+  .report-month-input::-webkit-datetime-edit-month-field,
+  .report-month-input::-webkit-datetime-edit-year-field {
+    color: #15803d !important;
+    -webkit-text-fill-color: #15803d !important;
+  }
+
+  .report-month-input::-webkit-calendar-picker-indicator {
+    opacity: 1;
+  }
 }
