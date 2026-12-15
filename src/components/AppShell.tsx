@@ -162,29 +162,29 @@ export function AppShell({
           {!sidebarCollapsed && <ThemeToggle compact />}
         </div>
 
-        <div className="flex justify-center px-3 py-2 border-b border-slate-100 dark:border-slate-800">
-          <button
-            type="button"
-            onClick={toggleSidebar}
-            className="inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-            title={sidebarCollapsed ? "Buka sidebar" : "Perkecil sidebar"}
-          >
-            {sidebarCollapsed ? (
-              <PanelLeftOpen className="h-4 w-4" />
-            ) : (
-              <>
-                <PanelLeftClose className="h-4 w-4" />
-                <span>Perkecil</span>
-              </>
-            )}
-          </button>
-        </div>
-
         <nav
           className={`flex-1 py-4 space-y-1 overflow-y-auto ${
             sidebarCollapsed ? "px-2" : "px-3"
           }`}
         >
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            title={sidebarCollapsed ? "Buka sidebar" : "Perkecil sidebar"}
+            className={`flex w-full items-center gap-3 rounded-xl py-2.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white ${
+              sidebarCollapsed ? "justify-center px-2" : "px-3"
+            }`}
+          >
+            {sidebarCollapsed ? (
+              <PanelLeftOpen className="h-4 w-4 shrink-0" />
+            ) : (
+              <>
+                <PanelLeftClose className="h-4 w-4 shrink-0" />
+                <span>Perkecil</span>
+              </>
+            )}
+          </button>
+
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = pathname === item.href || pathname.startsWith(item.href + "/");
@@ -242,12 +242,14 @@ export function AppShell({
           </div>
           )}
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-col gap-2">
             {isOwner && (
               <Link
                 href="/setup"
                 title={sidebarCollapsed ? "Setup" : undefined}
-                className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700"
+                className={`flex w-full items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 ${
+                  sidebarCollapsed ? "justify-center" : "justify-start"
+                }`}
               >
                 <Settings className="h-3.5 w-3.5" />
                 {!sidebarCollapsed && "Setup"}
@@ -257,7 +259,9 @@ export function AppShell({
               type="button"
               onClick={handleLogout}
               title={sidebarCollapsed ? "Keluar" : undefined}
-              className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-lg border border-rose-200 dark:border-rose-900"
+              className={`flex w-full items-center gap-1.5 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-lg border border-rose-200 dark:border-rose-900 ${
+                sidebarCollapsed ? "justify-center" : "justify-start"
+              }`}
             >
               <LogOut className="h-3.5 w-3.5" />
               {!sidebarCollapsed && "Keluar"}
