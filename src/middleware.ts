@@ -37,9 +37,15 @@ export async function middleware(request: NextRequest) {
     },
   });
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  let user: { id: string } | null = null;
+  try {
+    const {
+      data: { user: authUser },
+    } = await supabase.auth.getUser();
+    user = authUser;
+  } catch (error) {
+    console.error("Supabase auth check failed in middleware", error);
+  }
 
   if (!user && !isPublic) {
     const loginUrl = request.nextUrl.clone();

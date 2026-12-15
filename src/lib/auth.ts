@@ -43,9 +43,22 @@ export async function getAuthContext(): Promise<AuthContext> {
     return { configured: false, demoMode: false, userId: null, email: null, profile: null };
   }
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  let user: { id: string; email?: string } | null = null;
+  try {
+    const {
+      data: { user: authUser },
+    } = await supabase.auth.getUser();
+    user = authUser;
+  } catch (error) {
+    console.error("Supabase auth check failed", error);
+    return {
+      configured: true,
+      demoMode: false,
+      userId: null,
+      email: null,
+      profile: null,
+    };
+  }
 
   if (!user) {
     return { configured: true, demoMode: false, userId: null, email: null, profile: null };
