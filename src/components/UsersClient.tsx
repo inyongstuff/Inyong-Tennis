@@ -1,22 +1,30 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { UserPlus, Shield, Loader2, AlertTriangle } from "lucide-react";
 import type { UserProfile } from "@/types/database";
 import { formatDateShort } from "@/lib/format";
-import { createStaffUserAction, toggleUserActiveAction } from "@/app/actions";
+import {
+  createStaffUserAction,
+  getActiveDeviceCountsAction,
+  toggleUserActiveAction,
+} from "@/app/actions";
 
 interface UsersClientProps {
   currentOwnerId: string;
   profiles: UserProfile[];
   hasServiceKey: boolean;
+  activeDeviceCounts: Record<string, number>;
+  deviceTrackingAvailable: boolean;
 }
 
 export function UsersClient({
   currentOwnerId,
   profiles,
   hasServiceKey,
+  activeDeviceCounts: initialActiveDeviceCounts,
+  deviceTrackingAvailable,
 }: UsersClientProps) {
   const router = useRouter();
   const [fullName, setFullName] = useState("");
@@ -26,6 +34,48 @@ export function UsersClient({
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [activeDeviceCounts, setActiveDeviceCounts] = useState(
+    initialActiveDeviceCounts,
+  );
+  const [deviceCountError, setDeviceCountError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setActiveDeviceCounts(initialActiveDeviceCounts);
+  }, [initialActiveDeviceCounts]);
+
+  useEffect(() => {
+    if (!deviceTrackingAvailable) return;
+
+    let disposed = false;
+    async function refreshDeviceCounts() {
+      try {
+        const counts = await getActiveDeviceCountsAction();
+        if (!disposed) {
+          setActiveDeviceCounts(counts);
+          setDeviceCountError(null);
+        }
+      } catch (err) {
+        if (!disposed) {
+          setDeviceCountError(
+            err instanceof Error ? err.message : "Gagal memperbarui jumlah perangkat",
+          );
+        }
+      }
+    }
+
+    const initialRefresh = window.setTimeout(() => {
+      void refreshDeviceCounts();
+    }, 2_000);
+    const intervalId = window.setInterval(() => {
+      void refreshDeviceCounts();
+    }, 15_000);
+
+    return () => {
+      disposed = true;
+      window.clearTimeout(initialRefresh);
+      window.clearInterval(intervalId);
+    };
+  }, [deviceTrackingAvailable]);
 
   async function handleCreateUser(e: React.FormEvent) {
     e.preventDefault();
@@ -65,6 +115,23 @@ export function UsersClient({
           Buat akun untuk Admin/Karyawan. Admin hanya dapat melihat stok & harga jual tanpa mengakses harga modal atau profit.
         </p>
       </div>
+
+      {deviceTrackingAvailable ? (
+        <div className="rounded-xl border border-sky-200 dark:border-sky-900 bg-sky-50 dark:bg-sky-950/30 px-4 py-3 text-xs text-sky-800 dark:text-sky-300">
+          Perangkat online dihitung per browser dan diperbarui otomatis. Perangkat
+          dianggap offline setelah tidak mengirim heartbeat selama 2 menit.
+          {deviceCountError && (
+            <p className="mt-1 text-rose-700 dark:text-rose-300">
+              Gagal memperbarui jumlah perangkat: {deviceCountError}
+            </p>
+          )}
+        </div>
+      ) : (
+        <div className="rounded-xl border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/30 px-4 py-3 text-xs text-amber-800 dark:text-amber-300">
+          Informasi perangkat online hanya tersedia saat aplikasi terhubung ke
+          Supabase; Mode Demo tidak melacak sesi lintas perangkat.
+        </div>
+      )}
 
       {!hasServiceKey && (
         <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 flex items-start gap-3 text-xs text-amber-800 dark:text-amber-300">
@@ -202,6 +269,13 @@ export function UsersClient({
                   <p className="text-xs text-slate-500 dark:text-slate-400">
                     {u.email} · Bergabung {formatDateShort(u.created_at)}
                   </p>
+                  {(u.role === "owner" || u.role === "admin") && (
+                    <p className="mt-1 text-xs font-medium text-court-700 dark:text-court-400">
+                      {deviceTrackingAvailable
+                        ? `${activeDeviceCounts[u.id] ?? 0} perangkat online`
+                        : "Pelacakan tidak tersedia"}
+                    </p>
+                  )}
                 </div>
 
                 {u.id !== currentOwnerId && (

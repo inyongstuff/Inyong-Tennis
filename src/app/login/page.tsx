@@ -5,7 +5,12 @@ import { LoginForm } from "@/components/LoginForm";
 
 export const dynamic = "force-dynamic";
 
-export default async function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ reason?: string }>;
+}) {
+  const params = await searchParams;
   const ctx = await getAuthContext();
 
   if (ctx.userId && ctx.profile && ctx.profile.is_active) {
@@ -28,6 +33,7 @@ export default async function LoginPage() {
       authenticatedWithoutProfile={Boolean(ctx.userId && !ctx.profile)}
       inactiveProfile={Boolean(ctx.profile && !ctx.profile.is_active)}
       currentEmail={ctx.email}
+      deviceLimitReached={params.reason === "device-limit"}
     />
   );
 }

@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { DEMO_ROLE_COOKIE, requireActiveStaff, requireOwner } from "@/lib/auth";
 import { createServerSupabaseClient, createServiceRoleClient } from "@/lib/supabase/server";
+import { getActiveDeviceCounts } from "@/lib/device-sessions";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { calculateWeightedAverageCost } from "@/lib/format";
 import type { ParsedNoteRow } from "@/lib/notes-parser";
@@ -58,6 +59,53 @@ export async function logoutDemoAction() {
   const cookieStore = await cookies();
   cookieStore.delete(DEMO_ROLE_COOKIE);
   redirect("/login");
+}
+
+const DEVICE_ID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function validateDeviceId(deviceId: string) {
+  if (!DEVICE_ID_PATTERN.test(deviceId)) {
+    throw new Error("ID perangkat tidak valid");
+  }
+}
+
+export async function updateDeviceSessionAction(deviceId: string) {
+  await requireActiveStaff();
+  validateDeviceId(deviceId);
+  if (!isSupabaseConfigured()) return;
+
+  const supabase = await createServerSupabaseClient();
+  if (!supabase) throw new Error("Supabase belum siap");
+
+  const { data, error } = await supabase.rpc("rpc_register_device_session", {
+    p_device_id: deviceId,
+  });
+  if (error) throw new Error(`Gagal memperbarui sesi perangkat: ${error.message}`);
+  return Boolean(data);
+}
+
+export async function endDeviceSessionAction(deviceId: string) {
+  const profile = await requireActiveStaff();
+  validateDeviceId(deviceId);
+  if (!isSupabaseConfigured()) return;
+
+  const supabase = await createServerSupabaseClient();
+  if (!supabase) throw new Error("Supabase belum siap");
+
+  const { error } = await supabase
+    .from("user_device_sessions")
+    .delete()
+    .eq("user_id", profile.id)
+    .eq("device_id", deviceId);
+  if (error) throw new Error(`Gagal mengakhiri sesi perangkat: ${error.message}`);
+}
+
+export async function getActiveDeviceCountsAction() {
+  await requireOwner();
+  if (!isSupabaseConfigured()) return {};
+
+  return getActiveDeviceCounts();
 }
 
 export async function resetDemoDataAction() {

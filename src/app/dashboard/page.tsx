@@ -11,16 +11,20 @@ import {
 } from "lucide-react";
 import { requireOwner } from "@/lib/auth";
 import { getNavBadges, getOwnerDashboardData } from "@/lib/queries";
+import { getActiveDeviceCounts } from "@/lib/device-sessions";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { AppShell } from "@/components/AppShell";
+import { ActiveDeviceSummary } from "@/components/ActiveDeviceSummary";
 import { formatDateShort, formatRupiah } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
   const profile = await requireOwner();
-  const [data, badges] = await Promise.all([
+  const [data, badges, activeDeviceCounts] = await Promise.all([
     getOwnerDashboardData(),
     getNavBadges(profile.role),
+    isSupabaseConfigured() ? getActiveDeviceCounts() : Promise.resolve({}),
   ]);
 
   return (
@@ -84,6 +88,11 @@ export default async function DashboardPage() {
             </div>
           </div>
         </div>
+
+        <ActiveDeviceSummary
+          initialCounts={activeDeviceCounts}
+          trackingAvailable={isSupabaseConfigured()}
+        />
 
         {/* Primary KPI Cards: Potensi Stok */}
         <div>

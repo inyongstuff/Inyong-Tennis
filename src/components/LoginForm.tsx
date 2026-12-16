@@ -24,6 +24,7 @@ interface LoginFormProps {
   authenticatedWithoutProfile: boolean;
   inactiveProfile: boolean;
   currentEmail: string | null;
+  deviceLimitReached: boolean;
 }
 
 export function LoginForm({
@@ -32,6 +33,7 @@ export function LoginForm({
   authenticatedWithoutProfile,
   inactiveProfile,
   currentEmail,
+  deviceLimitReached,
 }: LoginFormProps) {
   const router = useRouter();
   const [mode, setMode] = useState<"login" | "bootstrap">(
@@ -237,6 +239,14 @@ export function LoginForm({
               : "Masuk sebagai Owner atau Admin Toko"}
           </p>
         </div>
+
+        {deviceLimitReached && (
+          <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-900 text-xs text-amber-800 dark:text-amber-300">
+            Akun ini sudah digunakan pada dua perangkat lain. Sesi di perangkat
+            ini telah dikeluarkan. Keluar dari salah satu perangkat aktif
+            sebelum mencoba masuk kembali.
+          </div>
+        )}
 
         {inactiveProfile && (
           <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300 flex items-start gap-2">

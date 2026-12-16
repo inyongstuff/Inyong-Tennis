@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -22,10 +22,17 @@ import type { UserProfile } from "@/types/database";
 import { createClient } from "@/lib/supabase/client";
 import {
   loginDemoAction,
+  endDeviceSessionAction,
   logoutDemoAction,
   resetDemoDataAction,
+  updateDeviceSessionAction,
 } from "@/app/actions";
 import { ThemeToggle } from "./ThemeToggle";
+
+const IDLE_TIMEOUT_MS = 15 * 60 * 1000;
+const DEVICE_ID_STORAGE_KEY = "kasbulan_device_id";
+const DEVICE_ID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface AppShellProps {
   profile: UserProfile;
@@ -45,10 +52,32 @@ export function AppShell({
   const isOwner = profile.role === "owner";
   const isDemoMode = profile.email.endsWith("@kasbulantennis.demo");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [deviceId, setDeviceId] = useState<string | null>(null);
+  const [deviceSessionVerified, setDeviceSessionVerified] = useState(isDemoMode);
+  const [deviceSessionError, setDeviceSessionError] = useState(false);
+  const [deviceSessionRetry, setDeviceSessionRetry] = useState(0);
+  const logoutStartedRef = useRef(false);
 
   useEffect(() => {
     const saved = window.localStorage.getItem("kasbulan_sidebar_collapsed");
     setSidebarCollapsed(saved === "true");
+  }, []);
+
+  useEffect(() => {
+    let id: string;
+    try {
+      const saved = window.localStorage.getItem(DEVICE_ID_STORAGE_KEY);
+      if (saved && DEVICE_ID_PATTERN.test(saved)) {
+        id = saved;
+      } else {
+        id = window.crypto.randomUUID();
+        window.localStorage.setItem(DEVICE_ID_STORAGE_KEY, id);
+      }
+    } catch (error) {
+      console.error("Gagal menyimpan ID perangkat", error);
+      id = window.crypto.randomUUID();
+    }
+    setDeviceId(id);
   }, []);
 
   function toggleSidebar() {
@@ -106,10 +135,19 @@ export function AppShell({
       : []),
   ];
 
-  async function handleLogout() {
+  const logout = useCallback(async (reason?: "device-limit") => {
+    if (logoutStartedRef.current) return;
+    logoutStartedRef.current = true;
     if (isDemoMode) {
       await logoutDemoAction();
       return;
+    }
+    if (deviceId) {
+      try {
+        await endDeviceSessionAction(deviceId);
+      } catch (error) {
+        console.error("Gagal mengakhiri sesi perangkat", error);
+      }
     }
     try {
       const supabase = createClient();
@@ -117,9 +155,100 @@ export function AppShell({
     } catch {
       // Ignore if client env missing
     }
-    router.push("/login");
+    router.replace(reason ? `/login?reason=${reason}` : "/login");
     router.refresh();
-  }
+  }, [deviceId, isDemoMode, router]);
+
+  const handleLogout = useCallback(() => logout(), [logout]);
+
+  useEffect(() => {
+    if (isDemoMode || !deviceId) return;
+    const activeDeviceId = deviceId;
+    let active = true;
+
+    async function updateSession() {
+      if (logoutStartedRef.current) return;
+      try {
+        const isAllowed = await updateDeviceSessionAction(activeDeviceId);
+        if (!active) return;
+        if (!isAllowed) {
+          await logout("device-limit");
+          return;
+        }
+        setDeviceSessionVerified(true);
+        setDeviceSessionError(false);
+      } catch (error) {
+        console.error("Gagal memverifikasi sesi perangkat", error);
+        if (active) setDeviceSessionError(true);
+      }
+    }
+
+    void updateSession();
+    const intervalId = window.setInterval(() => {
+      void updateSession();
+    }, 60_000);
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
+  }, [deviceId, deviceSessionRetry, isDemoMode, logout]);
+
+  useEffect(() => {
+    let lastActivity = Date.now();
+    let timeoutId: ReturnType<typeof setTimeout>;
+    let logoutStarted = false;
+
+    function checkInactivity() {
+      const remaining = lastActivity + IDLE_TIMEOUT_MS - Date.now();
+      if (remaining <= 0) {
+        logoutStarted = true;
+        void handleLogout();
+        return;
+      }
+      timeoutId = setTimeout(checkInactivity, remaining);
+    }
+
+    function recordActivity() {
+      if (logoutStarted) return;
+      const now = Date.now();
+      if (now >= lastActivity + IDLE_TIMEOUT_MS) {
+        checkInactivity();
+        return;
+      }
+      lastActivity = now;
+      clearTimeout(timeoutId);
+      checkInactivity();
+    }
+
+    function checkAfterReturning() {
+      if (!document.hidden) checkInactivity();
+    }
+
+    const activityEvents: Array<keyof WindowEventMap> = [
+      "pointerdown",
+      "pointermove",
+      "keydown",
+      "scroll",
+      "touchstart",
+      "wheel",
+    ];
+
+    activityEvents.forEach((event) =>
+      window.addEventListener(event, recordActivity, { passive: true }),
+    );
+    window.addEventListener("focus", checkAfterReturning);
+    document.addEventListener("visibilitychange", checkAfterReturning);
+    checkInactivity();
+
+    return () => {
+      clearTimeout(timeoutId);
+      window.removeEventListener("focus", checkAfterReturning);
+      document.removeEventListener("visibilitychange", checkAfterReturning);
+      activityEvents.forEach((event) =>
+        window.removeEventListener(event, recordActivity),
+      );
+    };
+  }, [handleLogout]);
 
   async function handleSwitchDemoRole() {
     await loginDemoAction(isOwner ? "admin" : "owner");
@@ -129,6 +258,42 @@ export function AppShell({
     if (!confirm("Reset seluruh data dummy kembali ke kondisi awal?")) return;
     await resetDemoDataAction();
     router.refresh();
+  }
+
+  if (!deviceSessionVerified) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 px-4">
+        <div className="max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 text-center shadow-sm">
+          <h1 className="font-bold text-slate-900 dark:text-white">
+            {deviceSessionError ? "Sesi perangkat belum terverifikasi" : "Memeriksa sesi perangkat..."}
+          </h1>
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+            {deviceSessionError
+              ? "Aplikasi belum dapat memverifikasi batas dua perangkat. Pastikan migrasi Supabase 005 dan 006 sudah dijalankan, lalu coba lagi."
+              : "Akun hanya dapat digunakan pada maksimal dua perangkat sekaligus."}
+          </p>
+          {deviceSessionError && (
+            <button
+              type="button"
+              onClick={() => {
+                setDeviceSessionError(false);
+                setDeviceSessionRetry((retry) => retry + 1);
+              }}
+              className="mt-4 rounded-lg bg-court-600 px-4 py-2 text-sm font-semibold text-white hover:bg-court-700"
+            >
+              Coba lagi
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="mt-4 ml-2 rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200"
+          >
+            Keluar
+          </button>
+        </div>
+      </div>
+    );
   }
 
   return (
