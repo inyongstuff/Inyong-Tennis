@@ -15,7 +15,11 @@ import {
   Database,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { loginDemoAction } from "@/app/actions";
+import {
+  loginDemoAction,
+  registerDeviceSessionAction,
+} from "@/app/actions";
+import { getDeviceId } from "@/lib/device-id";
 import { ThemeToggle } from "./ThemeToggle";
 
 interface LoginFormProps {
@@ -24,7 +28,6 @@ interface LoginFormProps {
   authenticatedWithoutProfile: boolean;
   inactiveProfile: boolean;
   currentEmail: string | null;
-  deviceLimitReached: boolean;
 }
 
 export function LoginForm({
@@ -33,7 +36,6 @@ export function LoginForm({
   authenticatedWithoutProfile,
   inactiveProfile,
   currentEmail,
-  deviceLimitReached,
 }: LoginFormProps) {
   const router = useRouter();
   const [mode, setMode] = useState<"login" | "bootstrap">(
@@ -48,6 +50,25 @@ export function LoginForm({
   );
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+
+  async function registerCurrentDevice(supabase: ReturnType<typeof createClient>) {
+    try {
+      const registered = await registerDeviceSessionAction(getDeviceId());
+      if (!registered) {
+        throw new Error("Akun tidak dapat didaftarkan sebagai perangkat aktif.");
+      }
+    } catch (error) {
+      try {
+        const { error: signOutError } = await supabase.auth.signOut();
+        if (signOutError) {
+          console.error("Gagal membatalkan login setelah sesi perangkat gagal", signOutError);
+        }
+      } catch (signOutError) {
+        console.error("Gagal membatalkan login setelah sesi perangkat gagal", signOutError);
+      }
+      throw error;
+    }
+  }
 
   async function handleDemoLogin(role: "owner" | "admin") {
     setDemoLoadingRole(role);
@@ -161,6 +182,8 @@ export function LoginForm({
         }
       }
 
+      await registerCurrentDevice(supabase);
+
       router.push("/");
       router.refresh();
     } catch (err) {
@@ -183,6 +206,7 @@ export function LoginForm({
           p_full_name: fullName.trim() || "Owner",
         });
         if (bootErr) throw bootErr;
+        await registerCurrentDevice(supabase);
         router.push("/dashboard");
         router.refresh();
         return;
@@ -199,6 +223,7 @@ export function LoginForm({
           p_full_name: fullName.trim() || "Owner",
         });
         if (bootErr) throw bootErr;
+        await registerCurrentDevice(supabase);
         router.push("/dashboard");
         router.refresh();
       } else {
@@ -239,14 +264,6 @@ export function LoginForm({
               : "Masuk sebagai Owner atau Admin Toko"}
           </p>
         </div>
-
-        {deviceLimitReached && (
-          <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-900 text-xs text-amber-800 dark:text-amber-300">
-            Akun ini sudah digunakan pada dua perangkat lain. Sesi di perangkat
-            ini telah dikeluarkan. Keluar dari salah satu perangkat aktif
-            sebelum mencoba masuk kembali.
-          </div>
-        )}
 
         {inactiveProfile && (
           <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300 flex items-start gap-2">

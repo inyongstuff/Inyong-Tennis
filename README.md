@@ -16,7 +16,7 @@ Aplikasi web untuk mencatat stok perlengkapan tennis (raket, sepatu, bola, senar
 - **Mode Demo:** aplikasi tetap dapat dijalankan tanpa konfigurasi Supabase untuk mencoba tampilan Owner/Admin. Pada filesystem Vercel yang read-only, perubahan demo disimpan sementara di memori.
 - **Penanganan auth Supabase:** kegagalan pemeriksaan sesi ditangani dengan aman dan mengarahkan pengguna ke halaman login.
 - **Perangkat online Owner/Admin:** halaman Kelola Pengguna menampilkan jumlah perangkat browser yang sedang memiliki sesi aktif, diperbarui otomatis.
-- **Batas perangkat login:** setiap akun Owner/Admin dapat aktif di maksimal dua perangkat browser secara bersamaan; perangkat berikutnya otomatis dikeluarkan.
+- **Batas perangkat login:** setiap akun Owner/Admin dapat aktif di maksimal dua perangkat browser secara bersamaan; login terbaru menggantikan perangkat yang paling lama aktif dan perangkat tersebut otomatis logout.
 - **Ringkasan login dashboard:** Owner dapat melihat jumlah akun dan perangkat Owner/Admin yang sedang online.
 - **Logout otomatis:** sesi ditutup setelah 15 menit tanpa aktivitas.
 
@@ -42,6 +42,7 @@ Halaman laporan menggunakan maksimal 150 transaksi terbaru yang diambil oleh fun
    - Untuk database lama yang belum memberi akses role Supabase, jalankan juga [`supabase/migrations/004_grant_authenticated_tables.sql`](supabase/migrations/004_grant_authenticated_tables.sql).
    - Jalankan [`supabase/migrations/005_device_sessions.sql`](supabase/migrations/005_device_sessions.sql) untuk mengaktifkan pelacakan perangkat online Owner/Admin.
    - Setelah migrasi 005, jalankan [`supabase/migrations/006_limit_device_sessions.sql`](supabase/migrations/006_limit_device_sessions.sql) untuk membatasi satu akun ke maksimal dua perangkat.
+   - Jalankan [`supabase/migrations/007_rotate_device_sessions.sql`](supabase/migrations/007_rotate_device_sessions.sql) agar login terbaru menggantikan sesi perangkat tertua secara otomatis.
 3. *(Opsional)* Di **Authentication → Providers → Email**, nonaktifkan **Confirm email** jika ingin akun Owner/Admin langsung aktif tanpa verifikasi email.
 
 ### 2. Jalankan di Lokal

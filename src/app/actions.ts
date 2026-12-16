@@ -70,6 +70,21 @@ function validateDeviceId(deviceId: string) {
   }
 }
 
+export async function registerDeviceSessionAction(deviceId: string) {
+  await requireActiveStaff();
+  validateDeviceId(deviceId);
+  if (!isSupabaseConfigured()) return;
+
+  const supabase = await createServerSupabaseClient();
+  if (!supabase) throw new Error("Supabase belum siap");
+
+  const { data, error } = await supabase.rpc("rpc_login_device_session", {
+    p_device_id: deviceId,
+  });
+  if (error) throw new Error(`Gagal mendaftarkan sesi perangkat: ${error.message}`);
+  return Boolean(data);
+}
+
 export async function updateDeviceSessionAction(deviceId: string) {
   await requireActiveStaff();
   validateDeviceId(deviceId);
@@ -78,7 +93,7 @@ export async function updateDeviceSessionAction(deviceId: string) {
   const supabase = await createServerSupabaseClient();
   if (!supabase) throw new Error("Supabase belum siap");
 
-  const { data, error } = await supabase.rpc("rpc_register_device_session", {
+  const { data, error } = await supabase.rpc("rpc_touch_device_session", {
     p_device_id: deviceId,
   });
   if (error) throw new Error(`Gagal memperbarui sesi perangkat: ${error.message}`);

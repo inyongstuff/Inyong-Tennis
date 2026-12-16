@@ -27,12 +27,11 @@ import {
   resetDemoDataAction,
   updateDeviceSessionAction,
 } from "@/app/actions";
+import { getDeviceId } from "@/lib/device-id";
 import { ThemeToggle } from "./ThemeToggle";
 
 const IDLE_TIMEOUT_MS = 15 * 60 * 1000;
-const DEVICE_ID_STORAGE_KEY = "kasbulan_device_id";
-const DEVICE_ID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DEVICE_SESSION_HEARTBEAT_MS = 10_000;
 
 interface AppShellProps {
   profile: UserProfile;
@@ -53,9 +52,6 @@ export function AppShell({
   const isDemoMode = profile.email.endsWith("@kasbulantennis.demo");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [deviceId, setDeviceId] = useState<string | null>(null);
-  const [deviceSessionVerified, setDeviceSessionVerified] = useState(isDemoMode);
-  const [deviceSessionError, setDeviceSessionError] = useState(false);
-  const [deviceSessionRetry, setDeviceSessionRetry] = useState(0);
   const logoutStartedRef = useRef(false);
 
   useEffect(() => {
@@ -64,20 +60,7 @@ export function AppShell({
   }, []);
 
   useEffect(() => {
-    let id: string;
-    try {
-      const saved = window.localStorage.getItem(DEVICE_ID_STORAGE_KEY);
-      if (saved && DEVICE_ID_PATTERN.test(saved)) {
-        id = saved;
-      } else {
-        id = window.crypto.randomUUID();
-        window.localStorage.setItem(DEVICE_ID_STORAGE_KEY, id);
-      }
-    } catch (error) {
-      console.error("Gagal menyimpan ID perangkat", error);
-      id = window.crypto.randomUUID();
-    }
-    setDeviceId(id);
+    setDeviceId(getDeviceId());
   }, []);
 
   function toggleSidebar() {
@@ -135,7 +118,7 @@ export function AppShell({
       : []),
   ];
 
-  const logout = useCallback(async (reason?: "device-limit") => {
+  const logout = useCallback(async () => {
     if (logoutStartedRef.current) return;
     logoutStartedRef.current = true;
     if (isDemoMode) {
@@ -155,7 +138,7 @@ export function AppShell({
     } catch {
       // Ignore if client env missing
     }
-    router.replace(reason ? `/login?reason=${reason}` : "/login");
+    router.replace("/login");
     router.refresh();
   }, [deviceId, isDemoMode, router]);
 
@@ -172,26 +155,28 @@ export function AppShell({
         const isAllowed = await updateDeviceSessionAction(activeDeviceId);
         if (!active) return;
         if (!isAllowed) {
-          await logout("device-limit");
+          await logout();
           return;
         }
-        setDeviceSessionVerified(true);
-        setDeviceSessionError(false);
       } catch (error) {
-        console.error("Gagal memverifikasi sesi perangkat", error);
-        if (active) setDeviceSessionError(true);
+        console.error("Gagal memperbarui sesi perangkat", error);
       }
     }
 
     void updateSession();
     const intervalId = window.setInterval(() => {
       void updateSession();
-    }, 60_000);
+    }, DEVICE_SESSION_HEARTBEAT_MS);
+    function updateWhenVisible() {
+      if (!document.hidden) void updateSession();
+    }
+    document.addEventListener("visibilitychange", updateWhenVisible);
     return () => {
       active = false;
       window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", updateWhenVisible);
     };
-  }, [deviceId, deviceSessionRetry, isDemoMode, logout]);
+  }, [deviceId, isDemoMode, logout]);
 
   useEffect(() => {
     let lastActivity = Date.now();
@@ -258,42 +243,6 @@ export function AppShell({
     if (!confirm("Reset seluruh data dummy kembali ke kondisi awal?")) return;
     await resetDemoDataAction();
     router.refresh();
-  }
-
-  if (!deviceSessionVerified) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 px-4">
-        <div className="max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 text-center shadow-sm">
-          <h1 className="font-bold text-slate-900 dark:text-white">
-            {deviceSessionError ? "Sesi perangkat belum terverifikasi" : "Memeriksa sesi perangkat..."}
-          </h1>
-          <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-            {deviceSessionError
-              ? "Aplikasi belum dapat memverifikasi batas dua perangkat. Pastikan migrasi Supabase 005 dan 006 sudah dijalankan, lalu coba lagi."
-              : "Akun hanya dapat digunakan pada maksimal dua perangkat sekaligus."}
-          </p>
-          {deviceSessionError && (
-            <button
-              type="button"
-              onClick={() => {
-                setDeviceSessionError(false);
-                setDeviceSessionRetry((retry) => retry + 1);
-              }}
-              className="mt-4 rounded-lg bg-court-600 px-4 py-2 text-sm font-semibold text-white hover:bg-court-700"
-            >
-              Coba lagi
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="mt-4 ml-2 rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200"
-          >
-            Keluar
-          </button>
-        </div>
-      </div>
-    );
   }
 
   return (
