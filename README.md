@@ -18,6 +18,7 @@ Aplikasi web untuk mencatat stok perlengkapan tennis (raket, sepatu, bola, senar
 - **Perangkat online Owner/Admin:** halaman Kelola Pengguna menampilkan jumlah perangkat browser yang sedang memiliki sesi aktif, diperbarui otomatis.
 - **Batas perangkat login:** setiap akun Owner/Admin dapat aktif di maksimal dua perangkat browser secara bersamaan; perangkat berikutnya otomatis dikeluarkan.
 - **Ringkasan login dashboard:** Owner dapat melihat jumlah akun dan perangkat Owner/Admin yang sedang online.
+- **Logout otomatis:** sesi ditutup setelah 15 menit tanpa aktivitas.
 
 ## Fitur Utama
 - **Owner vs Admin (RLS Supabase):** Admin hanya melihat stok & harga jual serta dapat mencatat penjualan atau mengajukan barang masuk (qty). Harga modal dan dashboard profit sepenuhnya terisolasi untuk Owner.
